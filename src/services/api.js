@@ -6,7 +6,9 @@ const API_BASE_URL =
 class ApiService {
 
   constructor() {
-    // We no longer rely on localStorage tokens!
+    // Token refresh state — prevents parallel refresh storms
+    this._isRefreshing = false;
+    this._refreshQueue = []; // Queued requests waiting for refresh
   }
 
   setToken(token) {
@@ -26,7 +28,59 @@ class ApiService {
     }
   }
 
-  async request(endpoint, options = {}, retries = 2, delay = 2000) {
+  /**
+   * Attempt to refresh tokens using the httpOnly refresh token cookie.
+   * Returns true if refresh succeeded, false if user must re-login.
+   */
+  async _refreshTokens() {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      if (!response.ok) {
+        return false;
+      }
+
+      const data = await response.json();
+      return data.success === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Handle 401 responses by attempting a silent token refresh.
+   * Uses a queue to prevent parallel refresh attempts.
+   *
+   * @returns {Promise<boolean>} Whether refresh succeeded
+   */
+  async _handleUnauthorized() {
+    // If already refreshing, wait for the in-flight refresh to resolve
+    if (this._isRefreshing) {
+      return new Promise((resolve) => {
+        this._refreshQueue.push(resolve);
+      });
+    }
+
+    this._isRefreshing = true;
+
+    try {
+      const success = await this._refreshTokens();
+
+      // Resolve all queued requests
+      this._refreshQueue.forEach(resolve => resolve(success));
+      this._refreshQueue = [];
+
+      return success;
+    } finally {
+      this._isRefreshing = false;
+    }
+  }
+
+  async request(endpoint, options = {}, retries = 2, delay = 2000, _isRetryAfterRefresh = false) {
     const headers = {
       'Content-Type': 'application/json',
       ...options.headers,
@@ -44,6 +98,21 @@ class ApiService {
       // If we get a 502/503/504, the server might be waking up
       if (response.status === 502 || response.status === 503 || response.status === 504) {
         throw new Error(`Server waking up: ${response.status}`);
+      }
+
+      // ── Handle 401 — attempt silent token refresh ──
+      if (response.status === 401 && !_isRetryAfterRefresh && !endpoint.includes('/auth/refresh')) {
+        const refreshed = await this._handleUnauthorized();
+
+        if (refreshed) {
+          // Retry the original request with fresh tokens
+          return this.request(endpoint, options, retries, delay, true);
+        }
+
+        // Refresh failed — let the error propagate so AuthContext can handle logout
+        const error = new Error('Session expired');
+        error.status = 401;
+        throw error;
       }
 
       // Check content type before parsing to handle unexpected HTML pages (e.g. Render error pages)
@@ -72,7 +141,7 @@ class ApiService {
       if (!isApplicationError && retries > 0) {
         console.warn(`API request to ${endpoint} failed (${error.message}), retrying... (${retries} retries left)`);
         await new Promise(resolve => setTimeout(resolve, delay));
-        return this.request(endpoint, options, retries - 1, delay * 1.5);
+        return this.request(endpoint, options, retries - 1, delay * 1.5, _isRetryAfterRefresh);
       }
       throw error;
     }
@@ -110,6 +179,12 @@ class ApiService {
     return this.request(`/auth/reset-password/${token}`, {
       method: 'PUT',
       body: JSON.stringify({ password }),
+    });
+  }
+
+  async logoutAllDevices() {
+    return this.request('/auth/logout-all', {
+      method: 'POST',
     });
   }
 
