@@ -20,6 +20,7 @@ import CreateQuotation from './components/Quotations/CreateQuotation.jsx';
 import ViewQuotations from './components/Quotations/ViewQuotations.jsx';
 import ProductLibrary from './components/ProductLibrary/ProductLibrary.jsx';
 import Expenses from './components/Expenses/Expenses.jsx';
+import FinancialReports from './components/Reports/FinancialReports.jsx';
 import Loader from './components/common/Loader.jsx';
 import { Menu } from 'lucide-react';
 
@@ -47,7 +48,7 @@ const App = () => {
             break;
           case 'q':
             e.preventDefault();
-            navigate('/quotations/create');
+            navigate('/quotation/create');
             break;
           case 'p':
             e.preventDefault();
@@ -187,6 +188,11 @@ const App = () => {
             <Route path="/expenses" element={
               <ProtectedRoute>
                 <Expenses />
+              </ProtectedRoute>
+            } />
+            <Route path="/reports" element={
+              <ProtectedRoute>
+                <FinancialReports />
               </ProtectedRoute>
             } />
             <Route path="/" element={<Navigate to="/dashboard" replace />} />

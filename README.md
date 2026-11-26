@@ -39,6 +39,7 @@ A React single-page app for **GST-compliant billing built for event businesses**
 | **Product Library** | Save frequently used products and services for quick reuse while billing. |
 | **Events Calendar** | Schedule and view events by date or date range. |
 | **Expenses** | Record and track business expenses. |
+| **Financial Reports** | Preview and export bills, expenses, quotations and events for the active financial year. |
 | **Company Profile** | Business details, logo, bank details, UPI ID and payment QR code that appear on every invoice. |
 | **Financial Years** | Create, switch between and set a default financial year. Bills, quotations, events and expenses are filtered by the active year. |
 | **Responsive UI** | Collapsible sidebar on desktop and a slide-out menu on mobile. |
@@ -157,6 +158,7 @@ Billing-System-Frontend/
 | `/products` | Product library |
 | `/events` | Events calendar |
 | `/expenses` | Expenses |
+| `/reports` | Financial reports |
 | `/profile` | Company profile |
 
 ## Keyboard Shortcuts
@@ -168,6 +170,7 @@ These work anywhere in the app once you are logged in:
 | `Alt` + `D` | Dashboard |
 | `Alt` + `B` | Create bill |
 | `Alt` + `V` | View bills |
+| `Alt` + `Q` | Create quotation |
 | `Alt` + `P` | Product library |
 | `Alt` + `E` | Expenses |
 
